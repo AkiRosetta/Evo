@@ -68,6 +68,7 @@ import match_recording
 import modes
 import game_lang
 import ranks
+import recording_accounts
 import screenshots
 import season_import
 import sounds
@@ -1347,7 +1348,16 @@ def collect(db_path=storage.DB_PATH, interval=1.0, fast=0.3, summary_timeout=10.
             post.set_account_id(acct_id)
         return acct_id
     # 录像（设置里打开才录，默认关；见 match_recording.py）。mode：开局横幅读到的模式（设置里"录哪些模式"用）
-    recording = match_recording.MatchRecorder(log, mode=lambda: post.info.get("mode"))
+    recording = match_recording.MatchRecorder(
+        log,
+        mode=lambda: post.info.get("mode"),
+        account=lambda: recording_accounts.build_account_meta(
+            post.account_id,
+            identity=platform_session.identity,
+            player_name=post.player_name,
+            db_name=Path(db_path).name,
+        ),
+    )
 
     def season_languages():
         nonlocal detector
