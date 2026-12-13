@@ -799,7 +799,7 @@ const canvas = {
 };
 const screenshot = new File(['screenshot'], 'clipboard.png', { type: 'image/png' });
 const fileName = 'summary_1920x1080_20261212_102030.png';
-const output = `ui_calibration/annotated/${fileName}`;
+const output = `data/ui_calibration/annotated/${fileName}`;
 const routes = { upload: '/image/upload', testAll: '/test-all', saveAnnotated: '/annotated/save' };
 ui('bootstrap').textContent = JSON.stringify({
   token: 'evo-token', urls: routes, pageTypes: [['summary', '战绩总结页', true]],
@@ -1063,8 +1063,9 @@ assert.equal(calibrationHistory.redo().readings.get('damage'), 1250);
             ]
         self.assertEqual(saved["filename"], "summary_1024x384_20261212_102030.png")
         self.assertEqual(second["filename"], "summary_1024x384_20261212_102031.png")
-        self.assertEqual(saved["relative_path"], f'ui_calibration/annotated/{saved["filename"]}')
-        actual = self.root / saved["relative_path"]
+        self.assertEqual(saved["relative_path"], f'data/ui_calibration/annotated/{saved["filename"]}')
+        actual = self.db.parent / "ui_calibration" / "annotated" / saved["filename"]
+        self.assertFalse((self.root / "ui_calibration").exists())
         self.assertEqual({p.name for p in actual.parent.iterdir()}, {saved["filename"], second["filename"]})
         with Image.open(actual) as image:
             self.assertEqual((image.format, image.size, image.mode), ("PNG", original.size, original.mode))
@@ -1104,7 +1105,7 @@ assert.equal(calibrationHistory.redo().readings.get('damage'), 1250);
         self.assertEqual(save(output.getvalue()).status_code, 400)
         self.assertEqual(save(b"\0" * (panel_ui_calibration.MAX_IMAGE_BYTES + 1)).status_code, 400)
         self.assertEqual(save(b"\0" * (panel_ui_calibration.MAX_IMAGE_BYTES + 1024 * 1024)).status_code, 413)
-        folder = self.root / "ui_calibration" / "annotated"
+        folder = self.db.parent / "ui_calibration" / "annotated"
         self.assertFalse(folder.exists())
         saved = self.result(save(png, "custom"))
         url = URL + "/annotated/"
@@ -1129,6 +1130,20 @@ assert.equal(calibrationHistory.redo().readings.get('damage'), 1250);
         with patch.object(Path, "resolve", lambda path, **kw: diverted if path == target else real_resolve(path, **kw)):
             self.assertEqual(self.client.get(saved["download_url"]).status_code, 404)
         self.assertEqual(diverted.read_bytes(), png)
+
+    def test_save_annotated_uses_db_dir_not_data_dir(self):
+        data_dir = (self.root / "source-repo").resolve()
+        db_dir = data_dir / "data"
+        data_dir.mkdir()
+        output = io.BytesIO()
+        Image.new("RGB", (64, 48), (12, 34, 56)).save(output, format="PNG")
+        with patch.multiple(paths, DATA_DIR=data_dir, DB_DIR=db_dir):
+            saved = self.result(self.post("/annotated/save", page_type="summary",
+                                          file=(io.BytesIO(output.getvalue()), "shot.png")))
+        expected = db_dir / "ui_calibration" / "annotated" / saved["filename"]
+        self.assertTrue(expected.is_file())
+        self.assertEqual(saved["relative_path"], f'data/ui_calibration/annotated/{saved["filename"]}')
+        self.assertFalse((data_dir / "ui_calibration").exists())
 
     def test_match_workspace_limit_and_executor_injection(self):
         """合法战绩截图转成 PNG，暂存只留最近十张，执行器可以注入。"""

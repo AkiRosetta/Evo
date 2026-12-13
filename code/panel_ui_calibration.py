@@ -358,7 +358,7 @@ def upload():
 
 
 def _annotated_folder():
-    folder = paths.DATA_DIR.resolve() / _ANNOTATED_DIR
+    folder = paths.DB_DIR.resolve() / _ANNOTATED_DIR
     if folder.resolve() != folder or folder.is_relative_to(paths.CONFIG_DIR.resolve()):
         raise CalibrationValidationError("标注图目录必须位于本地数据文件夹内")
     return folder
@@ -389,7 +389,10 @@ def save_annotated():
             timestamp += timedelta(seconds=1)
         else:
             break
-    return jsonify(ok=True, filename=filename, relative_path=(_ANNOTATED_DIR / filename).as_posix(),
+    target = folder / filename
+    data_root = paths.DATA_DIR.resolve()
+    relative_path = (target.relative_to(data_root) if target.is_relative_to(data_root) else _ANNOTATED_DIR / filename).as_posix()
+    return jsonify(ok=True, filename=filename, relative_path=relative_path,
                    download_url=url_for(".download_annotated", filename=filename, t=current_app.config["TOKEN"]))
 
 
